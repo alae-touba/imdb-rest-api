@@ -1,0 +1,27 @@
+package com.alae.imdbrestapi.model;
+
+import tools.jackson.dataformat.xml.annotation.JacksonXmlElementWrapper;
+import tools.jackson.dataformat.xml.annotation.JacksonXmlProperty;
+
+import java.util.List;
+
+public record Movie(
+        Integer id,
+        String title,
+        String summary,
+        Integer releaseYear,
+        Double ratingValue,
+        Integer ratingCount,
+        @JacksonXmlElementWrapper(localName = "genres")
+        @JacksonXmlProperty(localName = "genre")
+        List<String> genres,
+        @JacksonXmlElementWrapper(localName = "stars")
+        @JacksonXmlProperty(localName = "star")
+        List<String> stars,
+        Integer runtime,
+        String director,
+        @JacksonXmlElementWrapper(localName = "languages")
+        @JacksonXmlProperty(localName = "language")
+        List<String> languages
+) {
+}

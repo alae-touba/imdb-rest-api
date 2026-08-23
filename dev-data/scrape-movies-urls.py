@@ -1,26 +1,30 @@
 import json
-import requests
+from pathlib import Path
+
 import bs4
-import re
+import requests
 
-url = "https://www.imdb.com/chart/top/?ref_=nv_mv_250"
+# NOTE: selectors target IMDb's pre-2022 page layout. IMDb has since redesigned its pages,
+# so the selectors below likely need updating before these scripts can be reused.
 
-res = requests.get(url)
+URL = "https://www.imdb.com/chart/top/?ref_=nv_mv_250"
+HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"}
+
+OUTPUT_FILE = Path(__file__).resolve().parent / "movies-urls.json"
+
+session = requests.Session()
+session.headers.update(HEADERS)
+
+res = session.get(URL, timeout=30)
 res.raise_for_status()
 html = bs4.BeautifulSoup(res.text, features="html.parser")
 
 list_links = html.select(
     "#main > div > span > div > div > div.lister > table > tbody > tr > td.titleColumn > a")
 
-urls = []
+urls = [{"url": "https://www.imdb.com" + link.get("href")} for link in list_links]
 
-for i, v in enumerate(list_links):
-    urls.append({"url": "https://www.imdb.com" + v.get("href")})
+with open(OUTPUT_FILE, "w") as data_file:
+    data_file.write(json.dumps(urls))
 
-
-data_file = open("movies-urls1.json", "w")
-data_file.write(json.dumps(urls))
-
-
-# print(urls)
-# print(list_links)
+print(f"saved {len(urls)} movie urls to {OUTPUT_FILE}")

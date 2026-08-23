@@ -7,67 +7,69 @@
     - [1. selecting fields](#1-selecting-fields)
     - [2. pagination](#2-pagination)
     - [3. sorting](#3-sorting)
-    - [=> combine theme all](#-combine-theme-all)
+    - [=> combine them all](#-combine-them-all)
 - [Api Endpoints](#api-endpoints)
 - [Choosing The Media Type](#choosing-the-media-type)
     - [method1 of choosing the media type:](#method1-of-choosing-the-media-type)
     - [method2 of choosing the media type:](#method2-of-choosing-the-media-type)
 - [Handling Exceptions](#handling-exceptions)
     - [example1](#example1)
-    - [example2:](#example2)
+    - [example2](#example2)
     - [example3](#example3)
     - [example4](#example4)
-    - [example5](#example5)
-    - [example6](#example6)
 - [Use it locally](#use-it-locally)
 
 # About
 
-This is a RESTful api for the top 250 movies & top 25O tv shows of all time.\
-The data is extracted from [IMDB.com](https://www.imdb.com/) using python and its librairies BeautifulSoup and requests.
+This is a read-only RESTful api for the top 250 movies & top 250 tv shows of all time.\
+The data is extracted from [IMDb.com](https://www.imdb.com/) using python and its libraries BeautifulSoup and requests.
 The api is written in java using spring(boot/rest) framework.
 
-![Markdown Logo](images/top-movies.png)
+![top movies](images/top-movies.png)
 
-![Markdown Logo](images/top-tvshows.png)
+![top tv shows](images/top-tvshows.png)
 
 example of a GET request:
-![Markdown Logo](images/test.png)
+![GET request](images/test.png)
 
+The data is a snapshot extracted in 2020: it ships inside the app (in `src/main/resources/data`)
+and is loaded into memory at startup. The python scripts that produced it live in `dev-data`.
 
 # Data form
 
-extracted data form:
+data form:
 
 ```
 Movie:
+    id          :int
+    title       :string
     summary     :string
     releaseYear :int
     ratingValue :float
     ratingCount :int
     genres      :[string]
     stars       :[string]
-    runtime     :float
+    runtime     :int (minutes)
     director    :string
     languages   :[string]
 ```
 
 ```
 Tv Show:
+    id          :int
+    title       :string
     summary     :string
     releaseYear :int
     ratingValue :float
     ratingCount :int
+    episodes    :int
     genres      :[string]
     stars       :[string]
-    runtime     :float
     creator     :string
     languages   :[string]
     countries   :[string]
-    episodes    :int
+    runtime     :int (minutes)
 ```
-
-> you can find the data inside dev-data folder in the root of the project.
 
 
 # Api Features
@@ -75,61 +77,63 @@ Tv Show:
 ### 1. selecting fields
 
 we can specify the fields to be returned from the server in the response using the _fields_ query param.
+unknown field names are silently ignored.
 
-**syntaxe** : ?fields=field1,field2,field3...\
+**syntax** : ?fields=field1,field2,field3...\
 **example** : GET http://localhost:8080/api/movies?fields=title,summary,genres
 
-![Markdown Logo](images/1.png)
+![selecting fields](images/1.png)
 
 ### 2. pagination
 
-This api returns 250 result for both resources (250 movies & 250 tv shows).\
-This is quit a lot to return, so we paginate the result to make sure the results are easier to handle.
-we make use of 2 query params: page & limit.
+This api returns 250 results for both resources (250 movies & 250 tv shows).\
+This is quite a lot to return, so we paginate the result to make sure the results are easier to handle.
+we make use of 2 query params: page & limit. both must be positive integers.
 
 <pre>
-	page: page number
-	limit: number of results per page	
+	page: page number (starts at 1)
+	limit: number of results per page
 </pre>
 
-**syntaxe**: page=[page-number]&limit=[limit-value]\
-**example**: GET http://localhost:8080/api/shows?page=2&limit=4&fields=id,title,ratingValue\_
-![Markdown Logo](images/2.png)
+a page beyond the last one returns an empty list.
+
+**syntax**: page=[page-number]&limit=[limit-value]\
+**example**: GET http://localhost:8080/api/shows?page=2&limit=4&fields=id,title,ratingValue
+![pagination](images/2.png)
 
 ### 3. sorting
 
 we can sort the returned results based on multiple fields(only desc).
 
-**syntaxe**: ?sort=field1,field2\
+sortable fields for movies: `id, title, summary, releaseYear, ratingValue, ratingCount, runtime, director`\
+sortable fields for tv shows: the same as movies, plus `episodes` and `creator` (no `director`)
+
+using a field that is not sortable returns a `400` error listing the allowed fields.
+
+**syntax**: ?sort=field1,field2\
 **example**: _GET http://localhost:8080/api/movies?sort=releaseYear,ratingValue&fields=title,releaseYear,ratingValue_
 
-![Markdown Logo](images/3.png)
+![sorting](images/3.png)
 
-### => combine theme all
+### => combine them all
 
 **example**: _GET http://localhost:8080/api/shows?sort=releaseYear,ratingValue,episodes&fields=title,releaseYear,ratingValue,episodes&page=3&limit=3_
 
-![Markdown Logo](images/4.png)
+![combined features](images/4.png)
 
 
 # Api Endpoints
 
+the api is read-only:
+
 ```
 GET     /api/movies
 GET     /api/movies/:id
-POST    /api/movies
-PUT     /api/movies
-PATCH   /api/movies
-DELETE  /api/movies/:id
 ```
 
 ```
 GET     /api/shows
 GET     /api/shows/:id
-POST    /api/shows
-PUT     /api/shows
-PATCH   /api/shows
-DELETE  /api/shows/:id
 ```
 
 
@@ -143,19 +147,27 @@ using a query param named mediaType (by default its json)\
 **syntax**: _?mediaType=[xml|json]_\
 **example**: _GET http://localhost:8080/api/movies?mediaType=xml_
 
-![Markdown Logo](images/5.png)
+![xml via query param](images/5.png)
 
 ### method2 of choosing the media type:
 
 setting the _accept_ param in the headers to be "application/json" or "application/xml"
 
-![Markdown Logo](images/6.png)
+![xml via accept header](images/6.png)
 
 
 # Handling Exceptions
 
-I handle many exceptions that may occur when a client is tying to consume the api.\
-The response is a custom class named ResponseError that gets converted to JSON(or XML) when returned.
+I handle many exceptions that may occur when a client is trying to consume the api.\
+The response is a custom class named ResponseError that gets converted to JSON(or XML) when returned:
+
+```
+{
+    "statusCode": 404,
+    "errors": { ... },
+    "timestamp": "..."
+}
+```
 
 #### example1
 
@@ -163,33 +175,21 @@ The response is a custom class named ResponseError that gets converted to JSON(o
 | ----------------- | ------------------------------------------ |
 | NotFoundException | request to a resource that does not exist. |
 
-GET http://localhost:8080/api/movies/99999999 ![Markdown Logo](images/7.png)
+GET http://localhost:8080/api/movies/99999999 ![not found](images/7.png)
 
-#### example2:
+#### example2
 
 | **exception**                | **cause**                                |
 | ---------------------------- | ---------------------------------------- |
 | ConstraintViolationException | a constraint violation for request param |
 
-for example, we set in the rest controller that the _**movieId**_ must be positive
-
-```java
-    public class MovieRestController{
-        @GetMapping(path = "/{movieId}")
-        public ResponseEntity<Movie> findById(@Positive @PathVariable int movieId) {
-            if (movieId > 250) {
-                throw new NotFoundException("no movie with id " + movieId + " is found");
-            }
-            return new ResponseEntity<>(movies[movieId - 1], HttpStatus.OK);
-
-        }
-    }
-```
-
-and the client is providing a negative one
+for example, the _**movieId**_ path variable must be a positive integer,
+and the client is providing a negative one:
 
 GET http://localhost:8080/api/movies/-1
-![Markdown Logo](images/9.png)
+![constraint violation](images/9.png)
+
+the same applies to the _page_ and _limit_ query params.
 
 #### example3
 
@@ -197,7 +197,7 @@ GET http://localhost:8080/api/movies/-1
 | -------------------------------------- | ---------------------------------------------- |
 | HttpRequestMethodNotSupportedException | request to a not supported/allowed HTTP method |
 
-COPY http://localhost:8080/api/movies ![Markdown Logo](images/10.png)
+COPY http://localhost:8080/api/movies ![method not supported](images/10.png)
 
 #### example4
 
@@ -206,84 +206,33 @@ COPY http://localhost:8080/api/movies ![Markdown Logo](images/10.png)
 | MethodArgumentTypeMismatchException | request with a bad type for a request param (for ex _**movieId**_ is expected to be an int) |
 
 GET http://localhost:8080/api/movies/not_an_int
-![Markdown Logo](images/11.png)
-
-#### example5
-
-| **exception**                   | **cause**                                                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| HttpMessageNotReadableException | bad value for a field, for ex the _title_ is expected to be a json string but the client is sending an array |
-
-![Markdown Logo](images/12.png)
-
-#### example6
-
-| **exception**                   | **cause**                                                              |
-| ------------------------------- | ---------------------------------------------------------------------- |
-| MethodArgumentNotValidException | constraint violation for one of the fields in a POST/PUT/PATCH request |
-
-Here is the java code for the Movie entity
-
-```java
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class Movie{
-    private Integer id;
-
-    @NotBlank(message = "title must not be blank")
-    private String title;
-
-    @NotBlank(message = "summary must not be blank")
-    private String summary;
-
-    @Max(value = 2020, message = "invalid release Year")
-    @Min(value = 1900, message = "invalid release Year")
-    private Integer releaseYear;
-
-    @Min(value = 0, message = "minimum rating value is 0")
-    @Max(value = 10, message = "maximum rating value is 10")
-    private Double ratingValue;
-
-    @Min(value = 1, message = "minimum rating count is 1")
-    private Double ratingCount;
-
-    @JacksonXmlElementWrapper(localName = "genres")
-    @JacksonXmlProperty(localName = "genre")
-    private List<@NotBlank(message="genre must not be blank")String> genres;
-
-    @JacksonXmlElementWrapper(localName = "stars")
-    @JacksonXmlProperty(localName = "star")
-    private List<@NotBlank(message="star name must not be blank") String> stars;
-
-    @Min(value = 1, message = "minimum runtime of a movie is 1 mn")
-    private Double runtime;
-
-    private String director;
-
-    @JacksonXmlElementWrapper(localName = "languages")
-    @JacksonXmlProperty(localName = "language")
-    private List<@NotBlank(message="language must not be blank") String> languages;
-
-}
-```
-
-> I'm using hibernate validator to validate the beans before processing them.
-
-and here is an example of the client not respecting the constraints.
-![Markdown Logo](images/14.png)
+![type mismatch](images/11.png)
 
 
 # Use it locally
 
-* Make sure You have Java +11 installed (along with JAVA_HOME env varibale)
-* Make sure you have Maven installed (along with MAVEN_HOME & M2_HOME env variables)
-* Download the projet as a zip file 
+* Make sure you have Java 17+ installed (along with the JAVA_HOME env variable)
+* Download the project as a zip file
 * Unzip it
-* Open the terminal & run 
- 
+* Open the terminal & run
+
     ```
-    mvn spring-boot:run    
+    ./mvnw spring-boot:run
     ```
+
+  (the maven wrapper downloads everything needed, no local maven install required)
 * Head to http://localhost:8080/api/movies?mediaType=json
 
+## Regenerating the data
+
+the python scripts used to scrape IMDb live in `dev-data`. They were written against the IMDb page
+layout of 2020, which has since been redesigned, so they likely need updated selectors before reuse:
+
+```
+cd dev-data
+python scrape-movies-urls.py && python scrape-movies-details.py
+python scrape-tv-shows-urls.py && python scrape-tv-shows-details.py
+```
+
+they require `requests` and `beautifulsoup4` (`pip install requests beautifulsoup4`).
+the details scripts write directly into `src/main/resources/data/`.
